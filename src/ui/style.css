@@ -150,3 +150,8 @@ browser-action-list::part(action) { width: 28px; height: 28px; border-radius: 7p
 browser-action-list::part(action):hover { background-color: var(--tab-active); }
 #extbtn { font-size: 15px; filter: grayscale(.3); }
 #extbtn.dim { opacity: .35; }
+
+/* ---------- Windows: window buttons sit on the right ---------- */
+body.not-mac #tabbar { padding: 0 150px 0 8px; }
+/* Windows only lets you pick a default browser in its own Settings. */
+body.not-mac #make-default { display: none; }

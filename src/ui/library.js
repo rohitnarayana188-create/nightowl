@@ -45,7 +45,7 @@ async function renderBookmarks(q) {
         <button data-act="edit">Edit</button><button data-act="del" class="danger">Delete</button>
       </div>
     </div>`).join('');
-  empty(list.length ? '' : q ? 'No bookmarks match.' : 'No bookmarks yet. Press ⌘D or click the ☆ in the address bar to add one.');
+  empty(list.length ? '' : q ? 'No bookmarks match.' : osText('No bookmarks yet. Press ⌘D or click the ☆ in the address bar to add one.'));
 }
 
 async function renderHistory(q) {
@@ -87,7 +87,7 @@ async function renderDownloads(list) {
         <div class="status ${['cancelled', 'interrupted'].includes(d.state) ? 'bad' : ''}">${esc(status)}</div>
       </div>
       <div class="actions" style="opacity:1">
-        ${d.state === 'completed' ? '<button data-act="open">Open</button><button data-act="show">Show in Finder</button>' : ''}
+        ${d.state === 'completed' ? '<button data-act="open">Open</button><button data-act="show">' + osText('Show in Finder') + '</button>' : ''}
         ${active ? `<button data-act="pause">${d.state === 'paused' ? 'Resume' : 'Pause'}</button><button data-act="cancel" class="danger">Cancel</button>` : ''}
       </div>
     </div>`;

@@ -11,6 +11,18 @@ app.setName('Nightowl');
 // Optional separate profile, e.g. NIGHTOWL_PROFILE=~/nightowl-test (handy for testing changes).
 if (process.env.NIGHTOWL_PROFILE) app.setPath('userData', process.env.NIGHTOWL_PROFILE);
 
+// Windows and Linux: opening a link starts Nightowl again, so hand the link to the copy already running.
+const IS_MAC = process.platform === 'darwin';
+if (!IS_MAC) {
+  app.setAppUserModelId('app.nightowl.browser');
+  if (!app.requestSingleInstanceLock()) { app.quit(); return; }
+}
+const urlsFromArgs = (argv) => argv.slice(1).flatMap((a) => {
+  if (/^https?:\/\//i.test(a)) return [a];
+  if (path.isAbsolute(a) && /\.(html?|pdf)$/i.test(a) && fs.existsSync(a)) return [pathToFileURL(a).href];
+  return [];
+});
+
 // ---------- Paths ----------
 const DATA = app.getPath('userData');          // ~/Library/Application Support/Nightowl
 const BLOCKLIST_FILE = path.join(DATA, 'blocklist.txt');
@@ -135,8 +147,9 @@ function createWindow({ tabs = [], active = 0 } = {}) {
     width: 1320, height: 860, minWidth: 600, minHeight: 400, ...offset,
     title: 'Nightowl',
     backgroundColor: '#15151b',
-    titleBarStyle: 'hiddenInset',
-    trafficLightPosition: { x: 14, y: 13 },
+    ...(IS_MAC
+      ? { titleBarStyle: 'hiddenInset', trafficLightPosition: { x: 14, y: 13 } }
+      : { titleBarStyle: 'hidden', titleBarOverlay: { color: '#15151b', symbolColor: '#e8e8ef', height: 39 } }),
     webPreferences: {
       preload: path.join(__dirname, 'preload.js'),
       // sandbox off ONLY for Nightowl's own UI page (needed by the extension toolbar). Websites stay sandboxed.
@@ -189,6 +202,17 @@ function openUrlInBrowser(url) {
 }
 app.on('open-url', (e, url) => { e.preventDefault(); openUrlInBrowser(url); });
 app.on('open-file', (e, file) => { e.preventDefault(); openUrlInBrowser(pathToFileURL(file).href); });
+if (!IS_MAC) {
+  earlyUrls.push(...urlsFromArgs(process.argv));
+  app.on('second-instance', (_e, argv) => {
+    const urls = urlsFromArgs(argv);
+    if (urls.length) return urls.forEach(openUrlInBrowser);
+    const s = focusedState();
+    if (!s) return createWindow();
+    if (s.win.isMinimized()) s.win.restore();
+    s.win.focus();
+  });
+}
 
 // ---------- Session restore (normal tabs only — private tabs are never written to disk) ----------
 function saveSession() {
@@ -767,10 +791,10 @@ function cmd(name) {
 function buildMenu() {
   const tabShortcuts = [1, 2, 3, 4, 5, 6, 7, 8, 9].map((n) => ({ label: `Tab ${n}`, accelerator: `CmdOrCtrl+${n}`, click: cmd(`tab-${n}`), visible: false }));
   Menu.setApplicationMenu(Menu.buildFromTemplate([
-    { role: 'appMenu', submenu: [
+    { role: 'appMenu', label: 'Nightowl', submenu: [
       { role: 'about' }, { type: 'separator' },
       { label: 'Settings…', accelerator: 'CmdOrCtrl+,', click: cmd('settings') },
-      { type: 'separator' }, { role: 'hide' }, { role: 'hideOthers' }, { type: 'separator' }, { role: 'quit' }] },
+      { type: 'separator' }, ...(IS_MAC ? [{ role: 'hide' }, { role: 'hideOthers' }, { type: 'separator' }] : []), { role: 'quit' }] },
     { label: 'File', submenu: [
       { label: 'New Tab', accelerator: 'CmdOrCtrl+T', click: cmd('new-tab') },
       { label: 'New Window', accelerator: 'CmdOrCtrl+N', click: () => createWindow() },
@@ -809,6 +833,7 @@ function buildMenu() {
       ...tabShortcuts] },
     { label: 'Tools', submenu: [
       { label: 'Downloads', accelerator: 'CmdOrCtrl+Shift+J', click: cmd('downloads') },
+      { label: 'Control My Computer (Claude Code)', accelerator: 'CmdOrCtrl+Shift+K', click: cmd('remote') },
       { label: 'Extensions', accelerator: 'CmdOrCtrl+Shift+E', click: cmd('extensions') },
       { type: 'separator' },
       { label: 'Page DevTools', accelerator: 'CmdOrCtrl+Alt+I', click: cmd('devtools') },

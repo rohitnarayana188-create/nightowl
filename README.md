@@ -1,15 +1,19 @@
 # 🦉 Nightowl
 
-**A private, hackable browser for macOS.** Built on Chromium, so websites work like they do in Chrome, but nothing is sent to Google, Microsoft or anyone else, and every line of code is yours to change.
+**A private, hackable browser for Mac and Windows (beta).** Built on Chromium, so websites work like they do in Chrome, but nothing is sent to Google, Microsoft or anyone else, and every line of code is yours to change.
 
 ## Download
 
-👉 **[Download Nightowl.dmg](../../releases/latest)** (works on Apple-chip and Intel Macs)
+👉 **[Download Nightowl.dmg](../../releases/latest)** (macOS 13+, Apple-chip and Intel Macs)
 
 1. Open `Nightowl.dmg` and drag **Nightowl** onto **Applications**.
 2. First time only: right-click Nightowl in Applications → **Open** → **Open**.
    macOS asks because Nightowl isn't from the App Store. If it still blocks it, go to
    **System Settings → Privacy & Security** and click **Open Anyway**.
+
+**Windows (beta):** download **Nightowl-Windows.zip** from the [same page](../../releases/latest), right-click → **Extract All**,
+then open **Nightowl.exe**. If Windows warns you: **More info** → **Run anyway** (the app isn't code-signed yet).
+The Windows version has not been tested on a real Windows PC yet.
 
 ## Features
 
@@ -22,18 +26,22 @@
 
 **Everything you'd expect**
 - Tabs, multiple windows, reopening your tabs on launch (normal tabs only)
-- Bookmarks + bookmarks bar, history, downloads page, all stored only on your Mac
+- Bookmarks + bookmarks bar, history, downloads page, all stored only on your computer
 - Address-bar suggestions from your own bookmarks and history (computed locally)
 - Built-in PDF viewer, print, find in page, zoom, DevTools
-- Can be your default browser
+- Can be your default browser (Mac only for now)
 
 **You're in control**
 - **Chrome extensions** from the Chrome Web Store or a folder (normal tabs only; private tabs stay extension-free like Chrome Incognito). Every install asks first; nothing auto-updates without you.
+- **💻 Control my computer** (⌘⇧K): opens [Claude Code Remote Control](https://code.claude.com/docs/en/remote-control), so you can drive
+  Claude Code sessions running on your own computer from another computer, using your own Claude login.
 - **User scripts**: drop a `.js` file in the user scripts folder to change any site
 - **Your own blocklist**
 - **Open source (MIT)**: change anything
 
 ## Shortcuts
+
+On Windows, use Ctrl instead of ⌘ and Alt instead of ⌥.
 
 ⌘T new tab · ⌘⇧N private tab · ⌘⇧M normal tab · ⌘N new window · ⌘W close tab · ⌘⇧T reopen closed tab ·
 ⌘L address bar · ⌘D bookmark · ⌘⇧B bookmarks bar · ⌘Y history · ⌘⇧J downloads · ⌘⇧E extensions ·
@@ -59,7 +67,7 @@ To build the app on macOS, double-click **Rebuild Nightowl.command**. It package
 ## Privacy
 
 Nightowl has no servers and collects nothing. Your settings, bookmarks, history and extensions live in
-`~/Library/Application Support/Nightowl` on your own Mac. Websites you visit, your search engine,
+`~/Library/Application Support/Nightowl` on your own Mac, or `%APPDATA%\Nightowl` on Windows. Websites you visit, your search engine,
 your DNS provider and the Chrome Web Store (if you install extensions) see what any browser would show them.
 
 ## Limitations

@@ -52,7 +52,7 @@ function createTab(url, opts = {}) {
 
   const el = document.createElement('div');
   el.className = 'tab' + (isPrivate ? ' private' : '');
-  el.innerHTML = '<span class="spinner"></span><img class="fav" alt=""><span class="title">New Tab</span><button class="close" title="Close tab (⌘W)">×</button>';
+  el.innerHTML = '<span class="spinner"></span><img class="fav" alt=""><span class="title">New Tab</span><button class="close" title="' + osText('Close tab (⌘W)') + '">×</button>';
   el.querySelector('.fav').addEventListener('error', (e) => { e.target.removeAttribute('src'); });
   el.addEventListener('mousedown', (e) => { if (e.button === 1) { e.preventDefault(); closeTab(id); } });
   el.addEventListener('click', (e) => (e.target.classList.contains('close') ? closeTab(id) : activate(id)));
@@ -207,7 +207,7 @@ function renderToolbar() {
     : 'Normal tab — logins and cookies are saved between sessions. Click to reopen as a private tab.';
   $('blockcount').textContent = tab.blocked;
   $('extbtn').classList.toggle('dim', tab.private);
-  $('extbtn').title = tab.private ? 'Extensions are off in private tabs (like Chrome Incognito)' : 'Extensions (⇧⌘E)';
+  $('extbtn').title = tab.private ? 'Extensions are off in private tabs (like Chrome Incognito)' : osText('Extensions (⇧⌘E)');
   $('shield').classList.toggle('off', !config.blockTrackers);
   $('shield').title = config.blockTrackers ? `${tab.blocked} trackers blocked on this page` : 'Tracker blocking is off';
   $('urlwrap').classList.toggle('insecure', /^http:/.test(tab.url));
@@ -216,7 +216,7 @@ function renderToolbar() {
   $('star').hidden = !canBookmark;
   $('star').classList.toggle('on', marked);
   $('star').textContent = marked ? '★' : '☆';
-  $('star').title = marked ? 'Remove bookmark (⌘D)' : 'Bookmark this page (⌘D)';
+  $('star').title = osText(marked ? 'Remove bookmark (⌘D)' : 'Bookmark this page (⌘D)');
 }
 
 function renderBookmarksBar() {
@@ -226,7 +226,7 @@ function renderBookmarksBar() {
   if (!config.showBookmarksBar) return;
   bar.innerHTML = '';
   if (!bookmarks.length) {
-    bar.innerHTML = '<span class="hint">Press ⌘D or click ☆ to bookmark a page. It will show up here.</span>';
+    bar.innerHTML = osText('<span class="hint">Press ⌘D or click ☆ to bookmark a page. It will show up here.</span>');
     return;
   }
   for (const b of bookmarks) {
@@ -243,7 +243,7 @@ function renderBookmarksBar() {
     span.textContent = b.title || b.url;
     btn.appendChild(span);
     btn.addEventListener('click', (e) => {
-      if (e.metaKey) createTab(b.url, { background: true });
+      if (IS_MAC ? e.metaKey : e.ctrlKey) createTab(b.url, { background: true });
       else navigateTo(b.url);
     });
     btn.addEventListener('auxclick', (e) => { if (e.button === 1) createTab(b.url, { background: true }); });
@@ -351,6 +351,16 @@ $('forward').onclick = () => active()?.wv.goForward();
 $('reload').onclick = () => { const t = active(); if (!t) return; t.loading ? t.wv.stop() : t.wv.reload(); };
 $('newtab').onclick = () => createTab();
 $('star').onclick = toggleBookmark;
+// Claude Code Remote Control: drives the sessions running on your main computer, through your own Claude login.
+const REMOTE_URL = 'https://claude.ai/code';
+function openRemote() {
+  // Reuse the remote tab while it is still on claude.ai (including its sign-in page).
+  for (const t of tabs.values()) if (t.remote && t.url.startsWith('https://claude.ai/')) return activate(t.id);
+  const tab = createTab(REMOTE_URL);
+  tab.remote = true;
+  return tab;
+}
+$('remotebtn').onclick = openRemote;
 $('extbtn').onclick = () => openLibrary('extensions');
 $('mode').onclick = () => {
   const t = active();
@@ -447,7 +457,7 @@ api.on('blocked', ({ wcId }) => {
 
 api.on('download', ({ id, file, state }) => {
   if (state === 'started') toast(`Downloading ${file}… (click to see downloads)`, () => openLibrary('downloads'));
-  else if (state === 'completed') toast(`Downloaded ${file} — click to show in Finder`, () => api.showDownload(id));
+  else if (state === 'completed') toast(`Downloaded ${file} — click to show ${osText('in Finder')}`, () => api.showDownload(id));
   else toast(`Download ${state}: ${file}`);
 });
 
@@ -475,6 +485,7 @@ api.on('command', (name) => {
     case 'bookmarks': return openLibrary('bookmarks');
     case 'history': return openLibrary('history');
     case 'downloads': return openLibrary('downloads');
+    case 'remote': return openRemote();
     case 'extensions': return openLibrary('extensions');
     case 'toggle-bookmarks-bar': return api.setConfig({ showBookmarksBar: !config.showBookmarksBar });
     case 'zoom-in': return zoom(0.5);
