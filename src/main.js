@@ -1,9 +1,10 @@
 // Nightowl — main process. Everything here is yours to change.
-const { app, BrowserWindow, session, ipcMain, Menu, shell, dialog, webContents, clipboard, nativeImage } = require('electron');
+const { app, BrowserWindow, session, ipcMain, Menu, shell, dialog, webContents, clipboard, nativeImage, Notification } = require('electron');
 const path = require('path');
 const fs = require('fs');
 const { pathToFileURL } = require('url');
 const BUILTIN_BLOCKLIST = require('./blocklist');
+const { createApprovals } = require('./approvals');
 const { ElectronChromeExtensions } = require('electron-chrome-extensions');
 const { installChromeWebStore, uninstallExtension, updateExtensions } = require('electron-chrome-web-store');
 
@@ -779,6 +780,31 @@ handle('ext:update', BOTH, async () => { await updateExtensions(mainSession()); 
 handle('ext:open-store', BOTH, (e) => openInWindowOf(e, 'https://chromewebstore.google.com/category/extensions'));
 handle('ext:open-options', BOTH, (e, id) => { const x = extensionList().find((v) => v.id === id); if (x?.optionsUrl) openInWindowOf(e, x.optionsUrl); });
 
+// ---------- Approvals (messages to Claude Code on this computer) ----------
+const approvals = createApprovals({
+  load: () => store.approvals,
+  save: (v) => { store.approvals = v; saveNow('approvals'); },
+  onChange: () => notifyLibrary('approvals-changed'),
+  onRequest: (p) => {
+    let s = focusedState();
+    if (!s) { createWindow({ tabs: [{ url: `${LIBRARY_URL}#approvals`, private: true }] }); s = focusedState(); }
+    else {
+      send(s.win.webContents, 'command', 'approvals');
+      // Show the page without stealing the keyboard, so a stray Enter can't approve anything.
+      if (s.win.isMinimized()) s.win.restore();
+      s.win.showInactive();
+      s.win.flashFrame(true);
+    }
+    if (!Notification.isSupported()) return;
+    const n = new Notification({ title: 'Approve this for Claude Code?', body: p.prompt.slice(0, 140) });
+    n.on('click', () => { const w = focusedState(); if (w) { w.win.show(); w.win.focus(); } });
+    n.show();
+  },
+});
+handle('approvals:state', BOTH, () => approvals.state());
+handle('approvals:enable', BOTH, (_e, on) => approvals.setEnabled(!!on));
+handle('approvals:answer', BOTH, (_e, { id, approved }) => approvals.answer(id, approved === true));
+
 // ---------- Menu ----------
 const NEW_TAB_CMDS = ['new-tab', 'new-private-tab', 'new-normal-tab'];
 function cmd(name) {
@@ -833,6 +859,7 @@ function buildMenu() {
       ...tabShortcuts] },
     { label: 'Tools', submenu: [
       { label: 'Downloads', accelerator: 'CmdOrCtrl+Shift+J', click: cmd('downloads') },
+      { label: 'Approvals for Claude Code', accelerator: 'CmdOrCtrl+Shift+A', click: cmd('approvals') },
       { label: 'Control My Computer (Claude Code)', accelerator: 'CmdOrCtrl+Shift+K', click: cmd('remote') },
       { label: 'Extensions', accelerator: 'CmdOrCtrl+Shift+E', click: cmd('extensions') },
       { type: 'separator' },
@@ -849,6 +876,7 @@ app.whenReady().then(() => {
   store.bookmarks = readJSON('bookmarks', []);
   store.history = readJSON('history', []);
   store.session = readJSON('session', { windows: [] });
+  store.approvals = readJSON('approvals', { enabled: false });
   store.extensions = { unpacked: [], known: {}, ...readJSON('extensions', {}) };
 
   applyDns();
@@ -857,6 +885,7 @@ app.whenReady().then(() => {
   setupSession(session.fromPartition('private'), true);       // in-memory: wiped when Nightowl quits
   setupSession(session.fromPartition('persist:main'), false); // saved: logins/cookies kept
   setupExtensions();
+  approvals.start();
   buildMenu();
 
   const saved = config().restoreSession ? store.session.windows : [];

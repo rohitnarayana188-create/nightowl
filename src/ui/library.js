@@ -10,16 +10,17 @@ const icon = (b) => b.favicon ? `<img class="fav" src="${esc(b.favicon)}" alt=""
 const size = (n) => !n ? '' : n < 1024 ? `${n} B` : n < 1048576 ? `${(n / 1024).toFixed(0)} KB` : n < 1073741824 ? `${(n / 1048576).toFixed(1)} MB` : `${(n / 1073741824).toFixed(2)} GB`;
 
 function setView(v) {
-  view = ['bookmarks', 'history', 'downloads', 'extensions'].includes(v) ? v : 'bookmarks';
+  view = ['bookmarks', 'history', 'downloads', 'extensions', 'approvals'].includes(v) ? v : 'bookmarks';
   document.querySelectorAll('nav a').forEach((a) => a.classList.toggle('active', a.dataset.view === view));
-  const titles = { bookmarks: 'Bookmarks', history: 'History', downloads: 'Downloads', extensions: 'Extensions' };
+  const titles = { bookmarks: 'Bookmarks', history: 'History', downloads: 'Downloads', extensions: 'Extensions', approvals: 'Approvals' };
   $('heading').textContent = titles[view];
   document.title = `${titles[view]} — Nightowl`;
   const action = { history: 'Clear all history', downloads: 'Clear list' }[view];
   $('action').hidden = !action;
   $('action').textContent = action || '';
-  $('search').hidden = view === 'downloads' || view === 'extensions';
+  $('search').hidden = ['downloads', 'extensions', 'approvals'].includes(view);
   $('exttools').hidden = view !== 'extensions';
+  $('apptools').hidden = view !== 'approvals';
   render();
 }
 
@@ -28,8 +29,40 @@ async function render() {
   if (view === 'bookmarks') return renderBookmarks(q);
   if (view === 'history') return renderHistory(q);
   if (view === 'extensions') return renderExtensions();
+  if (view === 'approvals') return renderApprovals();
   return renderDownloads();
 }
+
+// ---------- Approvals ----------
+async function renderApprovals() {
+  const s = await api.approvals.state();
+  if (view !== 'approvals') return;
+  const ok = s.enabled && s.listening && s.hooked;
+  $('app-status').className = s.error || (s.enabled && !ok) ? 'bad' : ok ? 'ok' : '';
+  $('app-status').textContent = s.error || (ok ? 'On. Messages to Claude Code wait here for your approval.'
+    : s.enabled ? "Needs fixing: Claude Code isn't connected to this page, so messages may run without asking. Turn it off and on again."
+    : 'Off. Claude Code runs messages without asking here.');
+  $('app-toggle').textContent = s.enabled ? 'Turn off' : 'Turn on approvals';
+  $('app-toggle').className = s.enabled ? '' : 'primary';
+  $('app-toggle').onclick = async () => { $('app-toggle').disabled = true; await api.approvals.enable(!s.enabled); $('app-toggle').disabled = false; renderApprovals(); };
+  // Keep cards that are already showing, so buttons never move under your mouse.
+  const ids = new Set(s.pending.map((p) => String(p.id)));
+  if (!$('list').querySelector('.approve-card')) $('list').innerHTML = '';
+  document.querySelectorAll('.approve-card').forEach((c) => { if (!ids.has(c.dataset.id)) c.remove(); });
+  for (const p of s.pending) {
+    if ($('list').querySelector(`.approve-card[data-id="${p.id}"]`)) continue;
+    const card = document.createElement('div');
+    card.className = 'approve-card';
+    card.dataset.id = p.id;
+    card.innerHTML = `<div class="meta">${esc(new Date(p.time).toLocaleTimeString())} · Folder: ${esc(p.cwd)}${p.attachments ? ` · ${Number(p.attachments)} attachment(s)` : ''}</div>
+      <pre></pre><div class="buttons"><button class="primary" data-ok="1">Approve and run</button><button class="danger" data-ok="0">Reject</button></div>`;
+    card.querySelector('pre').textContent = p.prompt;
+    card.querySelectorAll('button').forEach((b) => { b.onclick = () => api.approvals.answer({ id: p.id, approved: b.dataset.ok === '1' }); });
+    $('list').append(card);
+  }
+  empty(!s.pending.length && s.enabled ? 'No messages waiting.' : '');
+}
+api.on('approvals-changed', () => { if (view === 'approvals') renderApprovals(); });
 
 function empty(msg) { $('empty').hidden = !msg; $('empty').textContent = msg || ''; }
 
@@ -134,6 +167,7 @@ $('list').addEventListener('click', async (e) => {
   const btn = e.target.closest('button');
   if (!btn) return;
   const row = btn.closest('.row');
+  if (!row) return; // approval cards handle their own buttons
   const id = Number(row.dataset.id);
   switch (btn.dataset.act) {
     case 'del': await api.bookmarks.remove({ id }); break;

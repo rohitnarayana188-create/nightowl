@@ -167,7 +167,8 @@ function cycle(delta) {
 function openLibrary(section) {
   const target = `${LIBRARY_BASE}#${section}`;
   const existing = order.map((id) => tabs.get(id)).find((t) => isLibrary(t.url));
-  if (existing) { existing.wv.src = target; existing.url = target; activate(existing.id); }
+  if (existing && existing.url === target) activate(existing.id); // already there: don't reload it
+  else if (existing) { existing.wv.src = target; existing.url = target; activate(existing.id); }
   else createTab(target);
 }
 
@@ -361,6 +362,7 @@ function openRemote() {
   return tab;
 }
 $('remotebtn').onclick = openRemote;
+$('open-approvals').onclick = () => { toggleSettings(false); openLibrary('approvals'); };
 $('extbtn').onclick = () => openLibrary('extensions');
 $('mode').onclick = () => {
   const t = active();
@@ -486,6 +488,7 @@ api.on('command', (name) => {
     case 'history': return openLibrary('history');
     case 'downloads': return openLibrary('downloads');
     case 'remote': return openRemote();
+    case 'approvals': return openLibrary('approvals');
     case 'extensions': return openLibrary('extensions');
     case 'toggle-bookmarks-bar': return api.setConfig({ showBookmarksBar: !config.showBookmarksBar });
     case 'zoom-in': return zoom(0.5);

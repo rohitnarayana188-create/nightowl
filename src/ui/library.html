@@ -13,6 +13,7 @@
     <a href="#history" data-view="history">🕘 History</a>
     <a href="#downloads" data-view="downloads">⬇ Downloads</a>
     <a href="#extensions" data-view="extensions">🧩 Extensions</a>
+    <a href="#approvals" data-view="approvals">✅ Approvals</a>
     <p class="note">Everything here is stored only on this Mac.<br>Private tabs never appear in History.</p>
   </nav>
   <main>
@@ -28,6 +29,13 @@
       <span id="ext-msg"></span>
       <p class="hint">Extensions run in <b>normal tabs only</b>. Private tabs never run extensions, like Chrome Incognito.
         Nothing installs or updates without your OK. Review the permissions each extension asks for.</p>
+    </div>
+    <div id="apptools" hidden>
+      <p id="app-status"></p>
+      <button id="app-toggle"></button>
+      <p class="hint">When this is on, every message to Claude Code <b>on this Mac</b> waits here for your OK, including ones you send from
+        another computer and updates from Claude's own helpers. If you reject it, don't answer within about 9 minutes, or Nightowl is closed,
+        the message is blocked. Needs Claude Code 2.1.295 or newer. Restart Claude Code after turning this on or off.</p>
     </div>
     <div id="list"></div>
     <p id="empty" hidden></p>

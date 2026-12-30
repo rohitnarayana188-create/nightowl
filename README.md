@@ -35,6 +35,8 @@ The Windows version has not been tested on a real Windows PC yet.
 - **Chrome extensions** from the Chrome Web Store or a folder (normal tabs only; private tabs stay extension-free like Chrome Incognito). Every install asks first; nothing auto-updates without you.
 - **💻 Control my computer** (⌘⇧K): opens [Claude Code Remote Control](https://code.claude.com/docs/en/remote-control), so you can drive
   Claude Code sessions running on your own computer from another computer, using your own Claude login.
+- **✅ Approvals for Claude Code** (⌘⇧A): messages sent to Claude Code on this computer wait in Nightowl until you press Approve or Reject.
+  If Nightowl is closed or nobody answers, they are blocked. Off by default; needs Claude Code 2.1.295 or newer.
 - **User scripts**: drop a `.js` file in the user scripts folder to change any site
 - **Your own blocklist**
 - **Open source (MIT)**: change anything

@@ -4,7 +4,7 @@ const { contextBridge, ipcRenderer } = require('electron');
 
 if (location.protocol === 'file:' && /\/src\/ui\/library\.html$/.test(location.pathname)) {
   const call = (ch) => (arg) => ipcRenderer.invoke(ch, arg);
-  const CHANNELS = ['bookmarks-changed', 'history-changed', 'downloads-changed', 'extensions-changed'];
+  const CHANNELS = ['bookmarks-changed', 'history-changed', 'downloads-changed', 'extensions-changed', 'approvals-changed'];
   contextBridge.exposeInMainWorld('nightowl', {
     bookmarks: { list: call('bookmarks:list'), add: call('bookmarks:add'), remove: call('bookmarks:remove'),
       update: call('bookmarks:update'), move: call('bookmarks:move') },
@@ -14,6 +14,7 @@ if (location.protocol === 'file:' && /\/src\/ui\/library\.html$/.test(location.p
     extensions: { list: call('ext:list'), setEnabled: call('ext:set-enabled'), remove: call('ext:remove'),
       loadUnpacked: call('ext:load-unpacked'), update: call('ext:update'), openStore: call('ext:open-store'),
       openOptions: call('ext:open-options') },
+    approvals: { state: call('approvals:state'), enable: call('approvals:enable'), answer: call('approvals:answer') },
     subscribe: () => ipcRenderer.invoke('library:subscribe'),
     on: (ch, fn) => { if (CHANNELS.includes(ch)) ipcRenderer.on(ch, (_e, d) => fn(d)); },
   });
