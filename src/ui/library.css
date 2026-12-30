@@ -67,3 +67,13 @@ button.primary:hover { background: #7c4dee; }
 .approve-card pre { font: 15px/1.5 -apple-system, "Segoe UI", sans-serif; white-space: pre-wrap; overflow-wrap: anywhere; max-height: 45vh; overflow-y: auto; margin: 10px 0 14px; }
 .approve-card .buttons { display: flex; gap: 10px; }
 .approve-card .buttons button { padding: 9px 18px; }
+
+#conntools { max-width: 720px; } #conntools[hidden], #conntools [hidden] { display: none; }
+#conntools .hint, .cstep p { color: #9a9aab; font-size: 13px; line-height: 1.5; margin: 0 0 12px; }
+.cstep { border: 1px solid #2e2e3a; border-radius: 12px; padding: 16px 18px; margin-bottom: 12px; background: #1b1b23; }
+.cstep h3 { margin: 0 0 4px; font-size: 15px; } .cstep.done h3::after { content: ' ✓'; color: #4ade80; }
+.cstep code { display: block; user-select: all; background: #15151b; border-radius: 7px; padding: 10px 12px; margin-bottom: 12px; }
+.cstep button:disabled { opacity: .4; cursor: default; }
+.cstep form { display: flex; gap: 8px; margin-bottom: 14px; }
+.cstep input { flex: 1; padding: 8px 12px; border-radius: 7px; border: 1px solid #2e2e3a; background: #15151b; color: #e8e8ef; font: inherit; }
+.cstep p.ok { color: #4ade80; } .cstep p.bad { color: #fca5a5; } #c-msg, #c-gomsg { margin: 10px 0 0; } #c-msg:empty, #c-gomsg:empty { display: none; }

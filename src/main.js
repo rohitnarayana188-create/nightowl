@@ -5,6 +5,7 @@ const fs = require('fs');
 const { pathToFileURL } = require('url');
 const BUILTIN_BLOCKLIST = require('./blocklist');
 const { createApprovals } = require('./approvals');
+const { createConnect } = require('./connect');
 const { ElectronChromeExtensions } = require('electron-chrome-extensions');
 const { installChromeWebStore, uninstallExtension, updateExtensions } = require('electron-chrome-web-store');
 
@@ -805,6 +806,28 @@ handle('approvals:state', BOTH, () => approvals.state());
 handle('approvals:enable', BOTH, (_e, on) => approvals.setEnabled(!!on));
 handle('approvals:answer', BOTH, (_e, { id, approved }) => approvals.answer(id, approved === true));
 
+// ---------- Connect this computer (sign in Claude Code, start Remote Control) ----------
+const connect = createConnect({
+  dataDir: DATA,
+  openTab: (url) => { const s = focusedState(); if (s) send(s.win.webContents, 'open-tab', { url, private: true, background: false }); },
+  openPath: (p) => shell.openPath(p),
+  approvalsReady: () => { const a = approvals.state(); return a.enabled && a.listening && a.hooked; },
+  onChange: () => notifyLibrary('connect-changed'),
+  onSignedIn: () => { const s = focusedState(); if (s) send(s.win.webContents, 'command', 'connect'); },
+});
+handle('connect:state', BOTH, () => connect.state());
+handle('connect:sign-in', BOTH, () => connect.signIn());
+handle('connect:code', BOTH, (_e, code) => connect.submitCode(code));
+handle('connect:cancel', BOTH, () => connect.cancel());
+handle('connect:copy-link', BOTH, () => { const l = connect.link(); if (l) clipboard.writeText(l); return !!l; });
+handle('connect:start', BOTH, async (e) => {
+  const r = await dialog.showOpenDialog(BrowserWindow.fromWebContents(uiOf(e.sender)), {
+    title: 'Choose a project folder', message: 'Claude will work in this folder after you approve each message', properties: ['openDirectory'],
+  });
+  return r.canceled || !r.filePaths[0] ? { ok: false } : connect.start(r.filePaths[0]);
+});
+app.on('before-quit', () => connect.cancel());
+
 // ---------- Menu ----------
 const NEW_TAB_CMDS = ['new-tab', 'new-private-tab', 'new-normal-tab'];
 function cmd(name) {
@@ -859,6 +882,7 @@ function buildMenu() {
       ...tabShortcuts] },
     { label: 'Tools', submenu: [
       { label: 'Downloads', accelerator: 'CmdOrCtrl+Shift+J', click: cmd('downloads') },
+      { label: 'Connect This Computer', click: cmd('connect') },
       { label: 'Approvals for Claude Code', accelerator: 'CmdOrCtrl+Shift+A', click: cmd('approvals') },
       { label: 'Control My Computer (Claude Code)', accelerator: 'CmdOrCtrl+Shift+K', click: cmd('remote') },
       { label: 'Extensions', accelerator: 'CmdOrCtrl+Shift+E', click: cmd('extensions') },

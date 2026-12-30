@@ -362,6 +362,7 @@ function openRemote() {
   return tab;
 }
 $('remotebtn').onclick = openRemote;
+$('open-connect').onclick = () => { toggleSettings(false); openLibrary('connect'); };
 $('open-approvals').onclick = () => { toggleSettings(false); openLibrary('approvals'); };
 $('extbtn').onclick = () => openLibrary('extensions');
 $('mode').onclick = () => {
@@ -489,6 +490,7 @@ api.on('command', (name) => {
     case 'downloads': return openLibrary('downloads');
     case 'remote': return openRemote();
     case 'approvals': return openLibrary('approvals');
+    case 'connect': return openLibrary('connect');
     case 'extensions': return openLibrary('extensions');
     case 'toggle-bookmarks-bar': return api.setConfig({ showBookmarksBar: !config.showBookmarksBar });
     case 'zoom-in': return zoom(0.5);

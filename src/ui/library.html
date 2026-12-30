@@ -14,6 +14,7 @@
     <a href="#downloads" data-view="downloads">⬇ Downloads</a>
     <a href="#extensions" data-view="extensions">🧩 Extensions</a>
     <a href="#approvals" data-view="approvals">✅ Approvals</a>
+    <a href="#connect" data-view="connect">🔗 Connect</a>
     <p class="note">Everything here is stored only on this Mac.<br>Private tabs never appear in History.</p>
   </nav>
   <main>
@@ -36,6 +37,24 @@
       <p class="hint">When this is on, every message to Claude Code <b>on this Mac</b> waits here for your OK, including ones you send from
         another computer and updates from Claude's own helpers. If you reject it, don't answer within about 9 minutes, or Nightowl is closed,
         the message is blocked. Needs Claude Code 2.1.295 or newer. Restart Claude Code after turning this on or off.</p>
+    </div>
+    <div id="conntools" hidden>
+      <p class="hint">Let your other computer send work to Claude Code on this one. Every message waits for your approval here.
+        On a work computer, make sure your company allows this first.</p>
+      <div class="cstep" id="c-install"><h3>1. Claude Code</h3><p class="what"></p><code id="c-cmd" hidden></code><button id="c-recheck">Check again</button></div>
+      <div class="cstep" id="c-approve"><h3>2. Approvals</h3><p class="what"></p><button id="c-approve-on" class="primary">Turn on approvals</button></div>
+      <div class="cstep" id="c-sign"><h3>3. Sign in to Claude</h3><p class="what"></p>
+        <button id="c-signin" class="primary">Sign in</button>
+        <div id="c-pending" hidden>
+          <p>Finish signing in on the Claude page that opened. If it gives you a code, paste it here:</p>
+          <form id="c-form"><input id="c-code" placeholder="Paste code" autocomplete="off" spellcheck="false"><button class="primary">Finish</button></form>
+          <p>Already signed in to Claude on another computer? Copy the link, open it there, press Authorize, and bring the code back here.
+            Only do this with a link you just made yourself.</p>
+          <button id="c-copy">Copy link</button> <button id="c-cancel">Cancel</button>
+        </div>
+        <p id="c-msg"></p></div>
+      <div class="cstep" id="c-start"><h3>4. Connect a project</h3><p class="what">A terminal window opens and may ask you a yes/no question or two the first time. Keep it open while you work.</p>
+        <button id="c-go" class="primary">Choose a folder and connect</button><p id="c-gomsg"></p></div>
     </div>
     <div id="list"></div>
     <p id="empty" hidden></p>

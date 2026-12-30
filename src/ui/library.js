@@ -10,17 +10,18 @@ const icon = (b) => b.favicon ? `<img class="fav" src="${esc(b.favicon)}" alt=""
 const size = (n) => !n ? '' : n < 1024 ? `${n} B` : n < 1048576 ? `${(n / 1024).toFixed(0)} KB` : n < 1073741824 ? `${(n / 1048576).toFixed(1)} MB` : `${(n / 1073741824).toFixed(2)} GB`;
 
 function setView(v) {
-  view = ['bookmarks', 'history', 'downloads', 'extensions', 'approvals'].includes(v) ? v : 'bookmarks';
+  view = ['bookmarks', 'history', 'downloads', 'extensions', 'approvals', 'connect'].includes(v) ? v : 'bookmarks';
   document.querySelectorAll('nav a').forEach((a) => a.classList.toggle('active', a.dataset.view === view));
-  const titles = { bookmarks: 'Bookmarks', history: 'History', downloads: 'Downloads', extensions: 'Extensions', approvals: 'Approvals' };
+  const titles = { bookmarks: 'Bookmarks', history: 'History', downloads: 'Downloads', extensions: 'Extensions', approvals: 'Approvals', connect: 'Connect this computer' };
   $('heading').textContent = titles[view];
   document.title = `${titles[view]} — Nightowl`;
   const action = { history: 'Clear all history', downloads: 'Clear list' }[view];
   $('action').hidden = !action;
   $('action').textContent = action || '';
-  $('search').hidden = ['downloads', 'extensions', 'approvals'].includes(view);
+  $('search').hidden = ['downloads', 'extensions', 'approvals', 'connect'].includes(view);
   $('exttools').hidden = view !== 'extensions';
   $('apptools').hidden = view !== 'approvals';
+  $('conntools').hidden = view !== 'connect';
   render();
 }
 
@@ -30,6 +31,7 @@ async function render() {
   if (view === 'history') return renderHistory(q);
   if (view === 'extensions') return renderExtensions();
   if (view === 'approvals') return renderApprovals();
+  if (view === 'connect') return renderConnect();
   return renderDownloads();
 }
 
@@ -63,6 +65,40 @@ async function renderApprovals() {
   empty(!s.pending.length && s.enabled ? 'No messages waiting.' : '');
 }
 api.on('approvals-changed', () => { if (view === 'approvals') renderApprovals(); });
+
+// ---------- Connect this computer ----------
+async function renderConnect() {
+  $('list').innerHTML = ''; empty('');
+  const s = await api.connect.state();
+  if (view !== 'connect') return;
+  const step = (id, ok, text) => { $(id).classList.toggle('done', ok); if (text) $(id).querySelector('.what').textContent = text; };
+  const cli = s.installed && s.versionOk;
+  step('c-install', cli, cli ? `Installed (version ${s.version}).` : s.installed
+    ? `Version ${s.version || 'unknown'} is too old. Run "claude update" in a terminal, then check again.`
+    : `Not found. Paste this into ${s.windows ? 'PowerShell' : 'Terminal'}, then check again:`);
+  $('c-cmd').hidden = s.installed;
+  $('c-cmd').textContent = s.windows ? 'irm https://claude.ai/install.ps1 | iex' : 'curl -fsSL https://claude.ai/install.sh | bash';
+  $('c-recheck').hidden = cli;
+  step('c-approve', s.approvals, s.approvals ? 'On. Messages wait for you on the Approvals page.' : 'Needed first, so nothing runs without your OK.');
+  $('c-approve-on').hidden = s.approvals;
+  step('c-sign', s.signedIn, s.signedIn ? `Signed in${s.email ? ` as ${s.email}` : ''}.` : 'Usually needed only once. Claude Code keeps the login on this computer. Nightowl doesn\'t save it.');
+  $('c-signin').hidden = s.signedIn || s.signingIn; $('c-signin').disabled = !cli;
+  $('c-pending').hidden = !s.signingIn; $('c-copy').disabled = !s.hasLink;
+  $('c-msg').textContent = s.message?.text || ''; $('c-msg').className = s.message ? (s.message.ok ? 'ok' : 'bad') : '';
+  $('c-go').disabled = !(cli && s.approvals && s.signedIn);
+}
+$('c-recheck').onclick = renderConnect;
+$('c-approve-on').onclick = async () => { const r = await api.approvals.enable(true); await renderConnect(); if (r.error) $('c-approve').querySelector('.what').textContent = r.error; };
+$('c-signin').onclick = async () => { $('c-signin').disabled = true; await api.connect.signIn(); renderConnect(); };
+$('c-cancel').onclick = () => api.connect.cancel();
+$('c-copy').onclick = async () => { if (await api.connect.copyLink()) $('c-copy').textContent = 'Copied'; setTimeout(() => { $('c-copy').textContent = 'Copy link'; }, 2000); };
+$('c-form').onsubmit = async (e) => { e.preventDefault(); if (await api.connect.code($('c-code').value)) $('c-code').value = ''; };
+$('c-go').onclick = async () => {
+  const r = await api.connect.start();
+  $('c-gomsg').className = r.ok ? 'ok' : 'bad';
+  $('c-gomsg').textContent = r.ok ? 'Look at the terminal window. When it says it is ready, open claude.ai/code on your other computer.' : r.error || '';
+};
+api.on('connect-changed', () => { if (view === 'connect') renderConnect(); });
 
 function empty(msg) { $('empty').hidden = !msg; $('empty').textContent = msg || ''; }
 
