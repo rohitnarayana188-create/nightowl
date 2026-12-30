@@ -21,6 +21,7 @@ function setView(v) {
   $('search').hidden = ['downloads', 'extensions', 'approvals', 'connect'].includes(view);
   $('exttools').hidden = view !== 'extensions';
   $('apptools').hidden = view !== 'approvals';
+  $('ctltools').hidden = view !== 'approvals';
   $('conntools').hidden = view !== 'connect';
   render();
 }
@@ -37,7 +38,7 @@ async function render() {
 
 // ---------- Approvals ----------
 async function renderApprovals() {
-  const s = await api.approvals.state();
+  const [s, c] = await Promise.all([api.approvals.state(), api.control.state()]);
   if (view !== 'approvals') return;
   const ok = s.enabled && s.listening && s.hooked;
   $('app-status').className = s.error || (s.enabled && !ok) ? 'bad' : ok ? 'ok' : '';
@@ -47,8 +48,17 @@ async function renderApprovals() {
   $('app-toggle').textContent = s.enabled ? 'Turn off' : 'Turn on approvals';
   $('app-toggle').className = s.enabled ? '' : 'primary';
   $('app-toggle').onclick = async () => { $('app-toggle').disabled = true; await api.approvals.enable(!s.enabled); $('app-toggle').disabled = false; renderApprovals(); };
+  const live = c.enabled && c.listening && !c.error;
+  $('ctl-status').className = c.error || c.stopped ? 'bad' : live ? 'ok' : '';
+  $('ctl-status').textContent = c.error || (c.stopped ? 'Stopped. Claude can’t use the browser.' : live ? (c.page ? `On. Claude’s tab: ${c.page.slice(0, 120)}` : 'On. Claude has no page open.') : 'Off.');
+  $('ctl-toggle').textContent = c.stopped ? 'Let Claude continue' : c.enabled ? 'Turn off' : 'Turn on browser control';
+  $('ctl-toggle').className = c.enabled && !c.stopped ? '' : 'primary';
+  $('ctl-toggle').disabled = !c.enabled && !ok;
+  $('ctl-toggle').onclick = async () => { $('ctl-toggle').disabled = true; if (c.stopped) await api.control.resume(); else await api.control.enable(!c.enabled); renderApprovals(); };
+  $('ctl-stop').hidden = !c.enabled || c.stopped;
+  $('ctl-stop').onclick = () => api.control.stop();
   // Keep cards that are already showing, so buttons never move under your mouse.
-  const ids = new Set(s.pending.map((p) => String(p.id)));
+  const ids = new Set([...s.pending.map((p) => String(p.id)), ...c.asks.map((a) => `site-${a.id}`)]);
   if (!$('list').querySelector('.approve-card')) $('list').innerHTML = '';
   document.querySelectorAll('.approve-card').forEach((c) => { if (!ids.has(c.dataset.id)) c.remove(); });
   for (const p of s.pending) {
@@ -62,7 +72,17 @@ async function renderApprovals() {
     card.querySelectorAll('button').forEach((b) => { b.onclick = () => api.approvals.answer({ id: p.id, approved: b.dataset.ok === '1' }); });
     $('list').append(card);
   }
-  empty(!s.pending.length && s.enabled ? 'No messages waiting.' : '');
+  for (const a of c.asks) {
+    if ($('list').querySelector(`.approve-card[data-id="site-${a.id}"]`)) continue;
+    const card = document.createElement('div');
+    card.className = 'approve-card'; card.dataset.id = `site-${a.id}`;
+    card.innerHTML = `<div class="meta">${esc(new Date(a.time).toLocaleTimeString())} · Browser control</div><pre></pre>
+      <div class="buttons"><button class="primary" data-ok="1">Allow this site</button><button class="danger" data-ok="0">Don't allow</button></div>`;
+    card.querySelector('pre').textContent = `Let Claude see, click and type on ${a.origin}?\nThis lasts until you press Stop or quit Nightowl.`;
+    card.querySelectorAll('button').forEach((b) => { b.onclick = () => api.control.answer({ id: a.id, allowed: b.dataset.ok === '1' }); });
+    $('list').append(card);
+  }
+  empty(!s.pending.length && !c.asks.length && s.enabled ? 'No messages waiting.' : '');
 }
 api.on('approvals-changed', () => { if (view === 'approvals') renderApprovals(); });
 

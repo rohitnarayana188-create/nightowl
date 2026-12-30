@@ -23,21 +23,21 @@ function findClaude() {
   }
   return null;
 }
-// args are always fixed words from this file, never something typed or read from elsewhere.
+// args are always fixed words or keys made by Nightowl, never something typed or read from elsewhere.
 function runClaude(file, args, opts = {}) {
   const base = { windowsHide: true, stdio: ['pipe', 'pipe', 'pipe'], ...opts };
-  if (WIN && /\.cmd$/i.test(file)) return spawn('cmd.exe', ['/d', '/s', '/c', `""${file}" ${args.join(' ')}"`], { ...base, windowsVerbatimArguments: true });
+  if (WIN && /\.cmd$/i.test(file)) return spawn('cmd.exe', ['/d', '/s', '/c', `""${file}" ${args.map((a) => (/\s/.test(a) ? `"${a}"` : a)).join(' ')}"`], { ...base, windowsVerbatimArguments: true });
   return spawn(file, args, base);
 }
-function capture(file, args) {
+function capture(file, args, withCode = false) {
   return new Promise((resolve) => {
     let out = '';
     const p = runClaude(file, args);
     const timer = setTimeout(() => p.kill(), 15000);
     p.stdin.on('error', () => {}); p.stdin.end();
     p.stdout.on('data', (d) => { out += d; });
-    p.on('error', () => { clearTimeout(timer); resolve(''); });
-    p.on('close', () => { clearTimeout(timer); resolve(out); });
+    p.on('error', () => { clearTimeout(timer); resolve(withCode ? -1 : ''); });
+    p.on('close', (code) => { clearTimeout(timer); resolve(withCode ? code : out); });
   });
 }
 const shellQuote = (s) => `'${s.replace(/'/g, `'\\''`)}'`;
@@ -148,6 +148,15 @@ function createConnect({ dataDir, openTab, openPath, approvalsReady, onChange, o
     const err = await openPath(script);
     return err ? { ok: false, error: err } : { ok: true };
   }
-  return { state, signIn, submitCode, cancel, start, link: () => login?.url || null };
+  // Tells Claude Code about Nightowl's browser control (user scope: works in every project on this computer).
+  async function removeTools() { const file = findClaude(); if (file) await capture(file, ['mcp', 'remove', '--scope', 'user', 'nightowl'], true); }
+  async function addTools(url, token) {
+    const file = findClaude();
+    if (!file) throw new Error('Claude Code isn’t installed yet. Do step 1 first.');
+    await removeTools();
+    const code = await capture(file, ['mcp', 'add', '--scope', 'user', '--transport', 'http', 'nightowl', url, '--header', `Authorization: Bearer ${token}`], true);
+    if (code !== 0) throw new Error('Claude Code didn’t accept browser control. A company setting may block it.');
+  }
+  return { addTools, removeTools, state, signIn, submitCode, cancel, start, link: () => login?.url || null };
 }
 module.exports = { createConnect };

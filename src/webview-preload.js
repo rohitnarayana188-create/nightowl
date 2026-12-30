@@ -17,6 +17,7 @@ if (location.protocol === 'file:' && /\/src\/ui\/library\.html$/.test(location.p
     approvals: { state: call('approvals:state'), enable: call('approvals:enable'), answer: call('approvals:answer') },
     connect: { state: call('connect:state'), signIn: call('connect:sign-in'), code: call('connect:code'), cancel: call('connect:cancel'),
       copyLink: call('connect:copy-link'), start: call('connect:start') },
+    control: { state: call('control:state'), enable: call('control:enable'), answer: call('control:answer'), stop: call('control:stop'), resume: call('control:resume') },
     subscribe: () => ipcRenderer.invoke('library:subscribe'),
     on: (ch, fn) => { if (CHANNELS.includes(ch)) ipcRenderer.on(ch, (_e, d) => fn(d)); },
   });

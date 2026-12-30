@@ -6,6 +6,7 @@ const { pathToFileURL } = require('url');
 const BUILTIN_BLOCKLIST = require('./blocklist');
 const { createApprovals } = require('./approvals');
 const { createConnect } = require('./connect');
+const { createControl } = require('./control');
 const { ElectronChromeExtensions } = require('electron-chrome-extensions');
 const { installChromeWebStore, uninstallExtension, updateExtensions } = require('electron-chrome-web-store');
 
@@ -170,6 +171,7 @@ function createWindow({ tabs = [], active = 0 } = {}) {
     prefs.contextIsolation = true;
     prefs.sandbox = true;
     prefs.plugins = true; // built-in PDF viewer
+    prefs.transparent = false; // pages without a background colour are white, like in other browsers
     if (!['private', 'persist:main'].includes(params.partition)) e.preventDefault();
   });
 
@@ -782,25 +784,26 @@ handle('ext:open-store', BOTH, (e) => openInWindowOf(e, 'https://chromewebstore.
 handle('ext:open-options', BOTH, (e, id) => { const x = extensionList().find((v) => v.id === id); if (x?.optionsUrl) openInWindowOf(e, x.optionsUrl); });
 
 // ---------- Approvals (messages to Claude Code on this computer) ----------
+function showApprovals(title, body) {
+  let s = focusedState();
+  if (!s) { createWindow({ tabs: [{ url: `${LIBRARY_URL}#approvals`, private: true }] }); s = focusedState(); }
+  else {
+    send(s.win.webContents, 'command', 'approvals');
+    // Show the page without stealing the keyboard, so a stray Enter can't approve anything.
+    if (s.win.isMinimized()) s.win.restore();
+    s.win.showInactive();
+    s.win.flashFrame(true);
+  }
+  if (!Notification.isSupported()) return;
+  const n = new Notification({ title, body: body.slice(0, 140) });
+  n.on('click', () => { const w = focusedState(); if (w) { w.win.show(); w.win.focus(); } });
+  n.show();
+}
 const approvals = createApprovals({
   load: () => store.approvals,
   save: (v) => { store.approvals = v; saveNow('approvals'); },
   onChange: () => notifyLibrary('approvals-changed'),
-  onRequest: (p) => {
-    let s = focusedState();
-    if (!s) { createWindow({ tabs: [{ url: `${LIBRARY_URL}#approvals`, private: true }] }); s = focusedState(); }
-    else {
-      send(s.win.webContents, 'command', 'approvals');
-      // Show the page without stealing the keyboard, so a stray Enter can't approve anything.
-      if (s.win.isMinimized()) s.win.restore();
-      s.win.showInactive();
-      s.win.flashFrame(true);
-    }
-    if (!Notification.isSupported()) return;
-    const n = new Notification({ title: 'Approve this for Claude Code?', body: p.prompt.slice(0, 140) });
-    n.on('click', () => { const w = focusedState(); if (w) { w.win.show(); w.win.focus(); } });
-    n.show();
-  },
+  onRequest: (p) => showApprovals('Approve this for Claude Code?', p.prompt),
 });
 handle('approvals:state', BOTH, () => approvals.state());
 handle('approvals:enable', BOTH, (_e, on) => approvals.setEnabled(!!on));
@@ -827,6 +830,31 @@ handle('connect:start', BOTH, async (e) => {
   return r.canceled || !r.filePaths[0] ? { ok: false } : connect.start(r.filePaths[0]);
 });
 app.on('before-quit', () => connect.cancel());
+
+// ---------- Browser control (Claude points, clicks and types in one tab) ----------
+const control = createControl({
+  load: () => store.control,
+  save: (v) => { store.control = v; saveNow('control'); },
+  openTab: (url) => new Promise((resolve, reject) => {
+    const s = focusedState();
+    if (!s) return reject(new Error('No Nightowl window is open.'));
+    const requestId = tabRequestSeq++;
+    pendingTabs.set(requestId, { resolve: ([wc]) => resolve(wc), win: s.win });
+    send(s.win.webContents, 'open-tab', { url, private: false, background: false, requestId });
+    setTimeout(() => { if (pendingTabs.delete(requestId)) reject(new Error('The page took too long to open.')); }, 20000);
+  }),
+  activate: (wc) => send(uiOf(wc), 'tab-action', { action: 'activate', wcId: wc.id }),
+  onChange: () => notifyLibrary('approvals-changed'),
+  onAsk: ({ origin }) => showApprovals('Let Claude use this site?', origin),
+  register: (url, token) => connect.addTools(url, token),
+  unregister: () => connect.removeTools(),
+  approvalsReady: () => { const a = approvals.state(); return a.enabled && a.listening && a.hooked; },
+});
+handle('control:state', BOTH, () => control.state());
+handle('control:enable', BOTH, (_e, on) => control.setEnabled(!!on));
+handle('control:answer', BOTH, (_e, { id, allowed }) => control.answer(id, allowed === true));
+handle('control:stop', BOTH, () => control.stop());
+handle('control:resume', BOTH, () => control.resume());
 
 // ---------- Menu ----------
 const NEW_TAB_CMDS = ['new-tab', 'new-private-tab', 'new-normal-tab'];
@@ -901,6 +929,7 @@ app.whenReady().then(() => {
   store.history = readJSON('history', []);
   store.session = readJSON('session', { windows: [] });
   store.approvals = readJSON('approvals', { enabled: false });
+  store.control = readJSON('control', { enabled: false });
   store.extensions = { unpacked: [], known: {}, ...readJSON('extensions', {}) };
 
   applyDns();
@@ -910,6 +939,7 @@ app.whenReady().then(() => {
   setupSession(session.fromPartition('persist:main'), false); // saved: logins/cookies kept
   setupExtensions();
   approvals.start();
+  control.start();
   buildMenu();
 
   const saved = config().restoreSession ? store.session.windows : [];

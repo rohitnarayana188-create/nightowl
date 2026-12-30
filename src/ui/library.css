@@ -77,3 +77,8 @@ button.primary:hover { background: #7c4dee; }
 .cstep form { display: flex; gap: 8px; margin-bottom: 14px; }
 .cstep input { flex: 1; padding: 8px 12px; border-radius: 7px; border: 1px solid #2e2e3a; background: #15151b; color: #e8e8ef; font: inherit; }
 .cstep p.ok { color: #4ade80; } .cstep p.bad { color: #fca5a5; } #c-msg, #c-gomsg { margin: 10px 0 0; } #c-msg:empty, #c-gomsg:empty { display: none; }
+
+#ctltools { border-top: 1px solid #2e2e3a; padding-top: 6px; margin-bottom: 22px; } #ctltools[hidden], #ctltools [hidden] { display: none; }
+#ctltools .hint { color: #9a9aab; font-size: 12.5px; line-height: 1.5; max-width: 720px; }
+#ctl-status { font-weight: 600; overflow-wrap: anywhere; } #ctl-status.ok { color: #4ade80; } #ctl-status.bad { color: #fca5a5; }
+button:disabled { opacity: .4; cursor: default; }
