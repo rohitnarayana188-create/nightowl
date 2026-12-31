@@ -362,6 +362,9 @@ function openRemote() {
   return tab;
 }
 $('remotebtn').onclick = openRemote;
+$('open-computers').onclick = () => { toggleSettings(false); openLibrary('computers'); };
+$('stopclaude').onclick = () => api.stopClaude();
+api.on('claude-working', (on) => { $('stopclaude').hidden = !on; });
 $('open-connect').onclick = () => { toggleSettings(false); openLibrary('connect'); };
 $('open-approvals').onclick = () => { toggleSettings(false); openLibrary('approvals'); };
 $('extbtn').onclick = () => openLibrary('extensions');
@@ -490,6 +493,7 @@ api.on('command', (name) => {
     case 'downloads': return openLibrary('downloads');
     case 'remote': return openRemote();
     case 'approvals': return openLibrary('approvals');
+    case 'computers': return openLibrary('computers');
     case 'connect': return openLibrary('connect');
     case 'extensions': return openLibrary('extensions');
     case 'toggle-bookmarks-bar': return api.setConfig({ showBookmarksBar: !config.showBookmarksBar });

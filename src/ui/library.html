@@ -14,6 +14,7 @@
     <a href="#downloads" data-view="downloads">⬇ Downloads</a>
     <a href="#extensions" data-view="extensions">🧩 Extensions</a>
     <a href="#approvals" data-view="approvals">✅ Approvals</a>
+    <a href="#computers" data-view="computers">🖥 Two computers</a>
     <a href="#connect" data-view="connect">🔗 Connect</a>
     <p class="note">Everything here is stored only on this Mac.<br>Private tabs never appear in History.</p>
   </nav>
@@ -44,6 +45,21 @@
       <button id="ctl-toggle"></button> <button id="ctl-stop" class="danger">Stop Claude now</button>
       <p class="hint">Lets Claude move, click, drag and type in <b>one Nightowl tab of its own</b>, on sites you allow here. It can use sites you are signed in to
         in normal Nightowl tabs, and what it sees is sent to Claude. It can't use your other tabs or other apps, or type passwords and card numbers.</p>
+    </div>
+    <div id="linktools" hidden>
+      <p class="hint">Claude stays on one computer and works in Nightowl on the other. You approve each task on the other computer.
+        Both need Nightowl open and the same Wi-Fi. Use it on computers you own.</p>
+      <div class="cstep" id="l-brain"><h3>This is the computer with Claude</h3>
+        <p id="l-bstatus"></p>
+        <div id="l-pair" hidden><p>On your other computer, open Nightowl → ☰ → Two computers, and type these in:</p>
+          <p>Address</p><code id="l-addr"></code><p>Code (keep it private)</p><code id="l-code"></code></div>
+        <button id="l-btoggle"></button> <button id="l-new">Make a new code</button> <button id="l-bstop" class="danger">Stop Claude now</button>
+        <div id="l-live" hidden><h3>What Claude sees</h3><img id="l-pic" alt="Latest picture from the other computer" hidden><ul id="l-log"></ul></div></div>
+      <div class="cstep" id="l-helper"><h3>This is the other computer</h3>
+        <p id="l-hstatus"></p>
+        <form id="l-form"><input id="l-inaddr" placeholder="Address" autocomplete="off" spellcheck="false"><input id="l-incode" placeholder="Code" autocomplete="off" spellcheck="false"><button class="primary">Connect</button></form>
+        <button id="l-off">Disconnect</button> <button id="l-hstop" class="danger">Stop Claude now</button>
+        <p>Claude can use one Nightowl tab, only on sites you allow, and only during a task you approved. It can use sites you are signed in to in normal Nightowl tabs. What it sees goes to your other computer and to Claude.</p></div>
     </div>
     <div id="conntools" hidden>
       <p class="hint">Let your other computer send work to Claude Code on this one. Every message waits for your approval here.

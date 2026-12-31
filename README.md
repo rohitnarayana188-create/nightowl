@@ -37,6 +37,8 @@ The Windows version has not been tested on a real Windows PC yet.
   Claude Code sessions running on your own computer from another computer, using your own Claude login.
 - **🔗 Connect this computer** (☰ menu): signs in the Claude Code command-line tool and starts Remote Control without typing commands.
   Claude Code keeps the login on that computer; Nightowl doesn't save it. Needs the Claude Code CLI.
+- **🖥 Two computers** (☰ → Two computers): Claude stays on one computer and works in one Nightowl tab on another computer you own, on the same Wi-Fi.
+  You approve each task and each site there, and Stop ends it at once. The link is encrypted with a pairing code. It refuses to run on company-managed computers. Off by default.
 - **🖱 Browser control** (☰ → Approvals): lets Claude Code on this computer move, click, drag and type in one Nightowl tab of its own.
   You allow each site, and Stop ends it at once. It does not type into password, card or code boxes, and it cannot use other tabs or apps. Off by default.
 - **✅ Approvals for Claude Code** (⌘⇧A): messages sent to Claude Code on this computer wait in Nightowl until you press Approve or Reject.

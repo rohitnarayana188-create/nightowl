@@ -10,19 +10,20 @@ const icon = (b) => b.favicon ? `<img class="fav" src="${esc(b.favicon)}" alt=""
 const size = (n) => !n ? '' : n < 1024 ? `${n} B` : n < 1048576 ? `${(n / 1024).toFixed(0)} KB` : n < 1073741824 ? `${(n / 1048576).toFixed(1)} MB` : `${(n / 1073741824).toFixed(2)} GB`;
 
 function setView(v) {
-  view = ['bookmarks', 'history', 'downloads', 'extensions', 'approvals', 'connect'].includes(v) ? v : 'bookmarks';
+  view = ['bookmarks', 'history', 'downloads', 'extensions', 'approvals', 'connect', 'computers'].includes(v) ? v : 'bookmarks';
   document.querySelectorAll('nav a').forEach((a) => a.classList.toggle('active', a.dataset.view === view));
-  const titles = { bookmarks: 'Bookmarks', history: 'History', downloads: 'Downloads', extensions: 'Extensions', approvals: 'Approvals', connect: 'Connect this computer' };
+  const titles = { bookmarks: 'Bookmarks', history: 'History', downloads: 'Downloads', extensions: 'Extensions', approvals: 'Approvals', connect: 'Connect this computer', computers: 'Two computers' };
   $('heading').textContent = titles[view];
   document.title = `${titles[view]} — Nightowl`;
   const action = { history: 'Clear all history', downloads: 'Clear list' }[view];
   $('action').hidden = !action;
   $('action').textContent = action || '';
-  $('search').hidden = ['downloads', 'extensions', 'approvals', 'connect'].includes(view);
+  $('search').hidden = ['downloads', 'extensions', 'approvals', 'connect', 'computers'].includes(view);
   $('exttools').hidden = view !== 'extensions';
   $('apptools').hidden = view !== 'approvals';
   $('ctltools').hidden = view !== 'approvals';
   $('conntools').hidden = view !== 'connect';
+  $('linktools').hidden = view !== 'computers';
   render();
 }
 
@@ -33,6 +34,7 @@ async function render() {
   if (view === 'extensions') return renderExtensions();
   if (view === 'approvals') return renderApprovals();
   if (view === 'connect') return renderConnect();
+  if (view === 'computers') return renderComputers();
   return renderDownloads();
 }
 
@@ -119,6 +121,49 @@ $('c-go').onclick = async () => {
   $('c-gomsg').textContent = r.ok ? 'Look at the terminal window. When it says it is ready, open claude.ai/code on your other computer.' : r.error || '';
 };
 api.on('connect-changed', () => { if (view === 'connect') renderConnect(); });
+
+// ---------- Two computers ----------
+let filled = false;
+async function renderComputers() {
+  const { brain: b, helper: h } = await api.link.state();
+  if (view !== 'computers') return;
+  $('l-bstatus').className = b.error ? 'bad' : b.connected ? 'ok' : '';
+  $('l-bstatus').textContent = b.error || (b.connected ? `Connected to ${b.connected}. Ask Claude Code on this computer to do something there.` : b.listening ? 'Waiting for your other computer.' : 'Off.');
+  $('l-pair').hidden = !b.listening || !!b.connected;
+  $('l-addr').textContent = b.addresses.map((a) => (b.port === 47615 ? a : `${a}:${b.port}`)).join('  or  ') || 'Not on a network';
+  $('l-code').textContent = b.code || '';
+  $('l-btoggle').textContent = b.enabled ? 'Turn off' : 'Use this computer with Claude'; $('l-btoggle').className = b.enabled ? '' : 'primary';
+  $('l-new').hidden = !b.listening; $('l-bstop').hidden = !b.connected;
+  $('l-live').hidden = !b.log.length;
+  $('l-pic').hidden = !b.picture; if (b.picture) $('l-pic').src = `data:image/jpeg;base64,${b.picture}`;
+  $('l-log').innerHTML = [...b.log].reverse().map((x) => `<li><span>${esc(new Date(x.time).toLocaleTimeString())}</span> ${esc(x.text)}</li>`).join('');
+  $('l-brain').hidden = h.status !== 'off'; $('l-helper').hidden = b.enabled;
+  $('l-hstatus').className = h.error ? 'bad' : h.status === 'connected' ? 'ok' : '';
+  $('l-hstatus').textContent = h.error || (h.task ? `Claude is working until ${new Date(h.task.until).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}: ${h.task.text.slice(0, 300)}` : { off: 'Not connected.', connecting: 'Connecting…', connected: 'Connected. Waiting for a task.' }[h.status]);
+  $('l-form').hidden = h.status !== 'off'; $('l-off').hidden = h.status === 'off'; $('l-hstop').hidden = !h.task;
+  if (!filled) { filled = true; $('l-inaddr').value = h.address; $('l-incode').value = h.code; }
+  // Keep cards that are already showing, so buttons never move under your mouse.
+  const cards = [...(h.ask ? [{ key: `task-${h.ask.id}`, meta: 'Task for Claude', text: h.ask.text, yes: 'Approve', no: 'Reject', send: (ok) => api.link.answer({ id: h.ask.id, ok }) }] : []),
+    ...h.sites.map((a) => ({ key: `site-${a.id}`, meta: 'Website', text: `Let Claude see, click and type on ${a.origin}?\nThis lasts until the task ends.`, yes: 'Allow this site', no: "Don't allow", send: (ok) => api.link.site({ id: a.id, ok }) }))];
+  if (!$('list').querySelector('.approve-card')) $('list').innerHTML = '';
+  document.querySelectorAll('.approve-card').forEach((c) => { if (!cards.some((x) => x.key === c.dataset.id)) c.remove(); });
+  for (const x of cards) {
+    if ($('list').querySelector(`.approve-card[data-id="${x.key}"]`)) continue;
+    const card = document.createElement('div'); card.className = 'approve-card'; card.dataset.id = x.key;
+    card.innerHTML = `<div class="meta">${esc(x.meta)}</div><pre></pre><div class="buttons"><button class="primary" data-ok="1">${esc(x.yes)}</button><button class="danger" data-ok="0">${esc(x.no)}</button></div>`;
+    card.querySelector('pre').textContent = x.text;
+    card.querySelectorAll('button').forEach((n) => { n.onclick = () => x.send(n.dataset.ok === '1'); });
+    $('list').prepend(card);
+    card.scrollIntoView({ block: 'center' });
+  }
+  empty('');
+}
+$('l-btoggle').onclick = async () => { $('l-btoggle').disabled = true; const { brain } = await api.link.state(); await api.link.brain(!brain.enabled); $('l-btoggle').disabled = false; renderComputers(); };
+$('l-new').onclick = () => { if (confirm('Make a new code? The other computer must connect again with it.')) api.link.changeCode(); };
+$('l-bstop').onclick = $('l-hstop').onclick = () => api.link.stop();
+$('l-off').onclick = () => api.link.disconnect();
+$('l-form').onsubmit = (e) => { e.preventDefault(); api.link.connect({ address: $('l-inaddr').value, code: $('l-incode').value }); };
+api.on('link-changed', () => { if (view === 'computers') renderComputers(); });
 
 function empty(msg) { $('empty').hidden = !msg; $('empty').textContent = msg || ''; }
 

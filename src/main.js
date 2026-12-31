@@ -1,5 +1,5 @@
 // Nightowl — main process. Everything here is yours to change.
-const { app, BrowserWindow, session, ipcMain, Menu, shell, dialog, webContents, clipboard, nativeImage, Notification } = require('electron');
+const { app, BrowserWindow, session, ipcMain, Menu, shell, dialog, webContents, clipboard, powerSaveBlocker, nativeImage, Notification } = require('electron');
 const path = require('path');
 const fs = require('fs');
 const { pathToFileURL } = require('url');
@@ -7,6 +7,7 @@ const BUILTIN_BLOCKLIST = require('./blocklist');
 const { createApprovals } = require('./approvals');
 const { createConnect } = require('./connect');
 const { createControl } = require('./control');
+const { createBrain, createHelper } = require('./link');
 const { ElectronChromeExtensions } = require('electron-chrome-extensions');
 const { installChromeWebStore, uninstallExtension, updateExtensions } = require('electron-chrome-web-store');
 
@@ -784,11 +785,11 @@ handle('ext:open-store', BOTH, (e) => openInWindowOf(e, 'https://chromewebstore.
 handle('ext:open-options', BOTH, (e, id) => { const x = extensionList().find((v) => v.id === id); if (x?.optionsUrl) openInWindowOf(e, x.optionsUrl); });
 
 // ---------- Approvals (messages to Claude Code on this computer) ----------
-function showApprovals(title, body) {
+function showApprovals(title, body, page = 'approvals') {
   let s = focusedState();
-  if (!s) { createWindow({ tabs: [{ url: `${LIBRARY_URL}#approvals`, private: true }] }); s = focusedState(); }
+  if (!s) { createWindow({ tabs: [{ url: `${LIBRARY_URL}#${page}`, private: true }] }); s = focusedState(); }
   else {
-    send(s.win.webContents, 'command', 'approvals');
+    send(s.win.webContents, 'command', page);
     // Show the page without stealing the keyboard, so a stray Enter can't approve anything.
     if (s.win.isMinimized()) s.win.restore();
     s.win.showInactive();
@@ -832,9 +833,7 @@ handle('connect:start', BOTH, async (e) => {
 app.on('before-quit', () => connect.cancel());
 
 // ---------- Browser control (Claude points, clicks and types in one tab) ----------
-const control = createControl({
-  load: () => store.control,
-  save: (v) => { store.control = v; saveNow('control'); },
+const claudeTab = {
   openTab: (url) => new Promise((resolve, reject) => {
     const s = focusedState();
     if (!s) return reject(new Error('No Nightowl window is open.'));
@@ -844,6 +843,11 @@ const control = createControl({
     setTimeout(() => { if (pendingTabs.delete(requestId)) reject(new Error('The page took too long to open.')); }, 20000);
   }),
   activate: (wc) => send(uiOf(wc), 'tab-action', { action: 'activate', wcId: wc.id }),
+};
+const control = createControl({
+  ...claudeTab,
+  load: () => store.control,
+  save: (v) => { store.control = v; saveNow('control'); },
   onChange: () => notifyLibrary('approvals-changed'),
   onAsk: ({ origin }) => showApprovals('Let Claude use this site?', origin),
   register: (url, token) => connect.addTools(url, token),
@@ -855,6 +859,42 @@ handle('control:enable', BOTH, (_e, on) => control.setEnabled(!!on));
 handle('control:answer', BOTH, (_e, { id, allowed }) => control.answer(id, allowed === true));
 handle('control:stop', BOTH, () => control.stop());
 handle('control:resume', BOTH, () => control.resume());
+
+// ---------- Two computers (Claude here works in Nightowl on your other computer) ----------
+const linkSave = (part) => (v) => { store.link[part] = v; saveNow('link'); };
+const brain = createBrain({
+  load: () => store.link.brain,
+  save: linkSave('brain'),
+  onChange: () => notifyLibrary('link-changed'),
+  register: (url, token) => connect.addTools(url, token, 'nightowl-laptop'),
+  unregister: () => connect.removeTools('nightowl-laptop'),
+});
+let awake = null;
+function helperChanged() {
+  notifyLibrary('link-changed');
+  const on = !!helper.state().task;
+  // The computer must not fall asleep in the middle of a task.
+  if (on && awake === null) awake = powerSaveBlocker.start('prevent-display-sleep');
+  if (!on && awake !== null) { powerSaveBlocker.stop(awake); awake = null; }
+  for (const s of windows.values()) send(s.win.webContents, 'claude-working', on);
+}
+const helper = createHelper({
+  load: () => store.link.helper,
+  save: linkSave('helper'),
+  control: createControl({ ...claudeTab, load: () => ({ enabled: false }), save: () => {}, onChange: () => helperChanged(),
+    onAsk: ({ origin }) => showApprovals('Let Claude use this site?', origin, 'computers'), register: async () => {}, unregister: async () => {}, approvalsReady: () => false }),
+  onChange: () => helperChanged(),
+  onAsk: (text) => showApprovals('Approve this task for Claude?', text, 'computers'),
+});
+handle('link:state', BOTH, () => ({ brain: brain.state(), helper: helper.state() }));
+handle('link:brain', BOTH, (_e, on) => brain.setEnabled(!!on));
+handle('link:code', BOTH, () => brain.changeCode());
+handle('link:connect', BOTH, (_e, v) => helper.connect(v));
+handle('link:disconnect', BOTH, () => helper.disconnect());
+handle('link:answer', BOTH, (_e, { id, ok }) => helper.answer(id, ok === true));
+handle('link:site', BOTH, (_e, { id, ok }) => helper.site(id, ok === true));
+handle('link:stop', BOTH, () => { helper.stop(); brain.stop(); });
+app.on('before-quit', () => { helper.disconnect(); brain.close(); });
 
 // ---------- Menu ----------
 const NEW_TAB_CMDS = ['new-tab', 'new-private-tab', 'new-normal-tab'];
@@ -911,6 +951,7 @@ function buildMenu() {
     { label: 'Tools', submenu: [
       { label: 'Downloads', accelerator: 'CmdOrCtrl+Shift+J', click: cmd('downloads') },
       { label: 'Connect This Computer', click: cmd('connect') },
+      { label: 'Two Computers', click: cmd('computers') },
       { label: 'Approvals for Claude Code', accelerator: 'CmdOrCtrl+Shift+A', click: cmd('approvals') },
       { label: 'Control My Computer (Claude Code)', accelerator: 'CmdOrCtrl+Shift+K', click: cmd('remote') },
       { label: 'Extensions', accelerator: 'CmdOrCtrl+Shift+E', click: cmd('extensions') },
@@ -930,6 +971,7 @@ app.whenReady().then(() => {
   store.session = readJSON('session', { windows: [] });
   store.approvals = readJSON('approvals', { enabled: false });
   store.control = readJSON('control', { enabled: false });
+  store.link = { brain: { enabled: false }, helper: {}, ...readJSON('link', {}) };
   store.extensions = { unpacked: [], known: {}, ...readJSON('extensions', {}) };
 
   applyDns();
@@ -940,6 +982,7 @@ app.whenReady().then(() => {
   setupExtensions();
   approvals.start();
   control.start();
+  brain.start();
   buildMenu();
 
   const saved = config().restoreSession ? store.session.windows : [];

@@ -11,6 +11,18 @@ const WIN = process.platform === 'win32';
 const MIN_VERSION = [2, 1, 295]; // older versions can't block messages when Nightowl is closed
 const CLAUDE_LINK = /https:\/\/(?:claude\.ai|claude\.com)\/[^\s"'<>\x1b]+/;
 
+// The Claude desktop app for Mac brings its own copy of Claude Code. Use the newest one.
+function fromClaudeApp(home) {
+  const root = path.join(home, 'Library', 'Application Support', 'Claude', 'claude-code');
+  const list = (d) => { try { return fs.readdirSync(d); } catch { return []; } };
+  const num = (v) => v.split('.').map(Number);
+  const versions = list(root).filter((v) => /^\d+\.\d+\.\d+$/.test(v)).sort((a, b) => { const x = num(a), y = num(b); return y[0] - x[0] || y[1] - x[1] || y[2] - x[2]; });
+  for (const v of versions) for (const sub of ['', ...list(path.join(root, v))]) {
+    const f = path.join(root, v, sub, 'claude.app', 'Contents', 'MacOS', 'claude');
+    if (fs.existsSync(f)) return f;
+  }
+  return null;
+}
 function findClaude() {
   if (process.env.NIGHTOWL_CLAUDE) return fs.existsSync(process.env.NIGHTOWL_CLAUDE) ? process.env.NIGHTOWL_CLAUDE : null;
   const home = os.homedir();
@@ -21,7 +33,7 @@ function findClaude() {
     const f = path.join(d, n);
     try { if (fs.statSync(f).isFile()) return f; } catch {}
   }
-  return null;
+  return WIN ? null : fromClaudeApp(home);
 }
 // args are always fixed words or keys made by Nightowl, never something typed or read from elsewhere.
 function runClaude(file, args, opts = {}) {
@@ -149,12 +161,12 @@ function createConnect({ dataDir, openTab, openPath, approvalsReady, onChange, o
     return err ? { ok: false, error: err } : { ok: true };
   }
   // Tells Claude Code about Nightowl's browser control (user scope: works in every project on this computer).
-  async function removeTools() { const file = findClaude(); if (file) await capture(file, ['mcp', 'remove', '--scope', 'user', 'nightowl'], true); }
-  async function addTools(url, token) {
+  async function removeTools(name = 'nightowl') { const file = findClaude(); if (file) await capture(file, ['mcp', 'remove', '--scope', 'user', name], true); }
+  async function addTools(url, token, name = 'nightowl') {
     const file = findClaude();
     if (!file) throw new Error('Claude Code isn’t installed yet. Do step 1 first.');
-    await removeTools();
-    const code = await capture(file, ['mcp', 'add', '--scope', 'user', '--transport', 'http', 'nightowl', url, '--header', `Authorization: Bearer ${token}`], true);
+    await removeTools(name);
+    const code = await capture(file, ['mcp', 'add', '--scope', 'user', '--transport', 'http', name, url, '--header', `Authorization: Bearer ${token}`], true);
     if (code !== 0) throw new Error('Claude Code didn’t accept browser control. A company setting may block it.');
   }
   return { addTools, removeTools, state, signIn, submitCode, cancel, start, link: () => login?.url || null };
